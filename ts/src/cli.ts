@@ -12,7 +12,9 @@ async function main() {
   switch (cmd) {
     case "serve": {
       const port = flag(rest, "--port");
-      startServer(new Dispatcher(), port ? Number(port) : undefined);
+      const server = startServer(new Dispatcher(), port ? Number(port) : undefined);
+      // Containers run this as PID 1, where SIGTERM is ignored unless handled. Let in-flight replies finish.
+      for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => server.close(() => process.exit(0)));
       return;
     }
     case "route": {

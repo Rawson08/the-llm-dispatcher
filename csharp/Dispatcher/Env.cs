@@ -12,6 +12,7 @@ public static class Env
     public const string OpenAIBaseUrl = "OPENAI_BASE_URL";
     public const string OpenRouter = "OPENROUTER_API_KEY";
     public const string Port = "DISPATCHER_PORT";
+    public const string Host = "DISPATCHER_HOST";
     public const string ApiKey = "DISPATCHER_API_KEY";
     public const string Baseline = "DISPATCHER_BASELINE";
     public const string Fallback = "DISPATCHER_FALLBACK";

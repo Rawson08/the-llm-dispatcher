@@ -42,7 +42,7 @@ public sealed class OpenAICompatibleProvider : IProvider
     public static OpenAICompatibleProvider Custom(string name, ProviderConfig cfg) => new(
         name, cfg.BaseUrl, string.IsNullOrEmpty(cfg.ApiKeyEnv) ? null : cfg.ApiKeyEnv, cfg.Headers, cfg.UseMaxCompletionTokens ?? false);
 
-    private JsonObject Body(ChatRequest req, ModelSpec spec, string? effort, bool stream)
+    internal JsonObject Body(ChatRequest req, ModelSpec spec, string? effort, bool stream)
     {
         var body = JsonSerializer.SerializeToNode(req, Json.Wire)!.AsObject();
         body.Remove("dispatcher_options");

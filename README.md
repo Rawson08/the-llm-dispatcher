@@ -145,7 +145,16 @@ the local model wins its tier whenever the request qualifies, and the ledger the
 avoided cloud cost as savings. Be honest with the `tier`: a small local model belongs in tier 1
 even though it is free.
 
-Local models cannot be used by the CLI wrappers, because those route only among models the
+**Microsoft Foundry** (Azure AI Foundry) works the same way through its OpenAI-compatible v1 endpoint.
+`model` is your deployment name, and the key goes in `.env`:
+
+```json
+"providers": {
+  "foundry": { "baseUrl": "https://<resource>.openai.azure.com/openai/v1", "apiKeyEnv": "AZURE_FOUNDRY_API_KEY", "useMaxCompletionTokens": true }
+}
+```
+
+Local and Foundry models cannot be used by the CLI wrappers, because those route only among models the
 wrapped CLI's own service offers.
 
 ## CLI wrappers: Claude Code and Codex with a subscription
@@ -235,6 +244,8 @@ Read these before relying on the wrappers.
 | GET | `/v1/models` | `the-llm-dispatcher/auto` plus every model with a usable provider |
 | GET | `/stats` | Ledger totals: spend, baseline spend, Jev spend, savings, per model, per task |
 | GET | `/health` | Liveness and whether Jev routing is enabled |
+| GET | `/livez` | Liveness probe; no API key needed |
+| GET | `/readyz` | Readiness probe; 503 until at least one model has a usable provider; no API key needed |
 
 Per-request overrides go in the body under `dispatcher_options`:
 
@@ -261,6 +272,55 @@ the decisions match what your team would choose by hand.
 All configuration is environment variables, loaded from `.env` in the working directory or any
 parent up to three levels (so both `ts/` and `csharp/` find the repo-root file). See
 `.env.example` for the full list. The dispatcher reports whether a key is present and never its value.
+
+## Docker and Kubernetes
+
+The `Dockerfile` packages the TypeScript proxy. `.dockerignore` is an allowlist, so `.env` never
+enters the build context. To run it on a local [kind](https://kind.sigs.k8s.io/) cluster, from the repo root:
+
+```bash
+docker build -t the-llm-dispatcher:0.1.0 .
+kind create cluster --name dispatcher
+kind load docker-image the-llm-dispatcher:0.1.0 --name dispatcher
+kubectl create secret generic dispatcher-env --from-file=.env=.env
+kubectl create configmap dispatcher-catalog --from-file=models.json=models.json
+kubectl apply -f deploy/k8s/dispatcher.yaml
+kubectl rollout status deployment/dispatcher
+kubectl port-forward service/dispatcher 8787:80
+```
+
+The Secret holds the whole `.env` file, mounted read-only. The Deployment uses `/livez` for its startup
+and liveness probes and `/readyz` for readiness. It runs one replica because `/stats` and the ledger are
+per pod, and the ledger lives in an `emptyDir` that is lost when the pod is deleted.
+
+## Azure infrastructure (Terraform)
+
+`infra/azure` creates a resource group, a Foundry resource, a rate-limited pay-per-token model
+deployment, and Azure Policy assignments that reject other regions, resource types, models and
+hourly-billed deployments. Container Apps hosting is included but off by default and has not been deployed yet.
+
+```bash
+cd infra/azure
+az login
+echo 'subscription_id = "<your subscription id>"' > terraform.tfvars
+terraform init
+terraform plan -out=step1.tfplan && terraform apply step1.tfplan
+# Policies take 15 minutes or more to be enforced. Then set deploy_model = true in terraform.tfvars and repeat.
+terraform output -raw catalog > ../../models.local.json   # git-ignored; point DISPATCHER_CATALOG at it
+terraform destroy                                         # when finished
+```
+
+Terraform state contains the API key in plain text. State, plans and `.tfvars` are git-ignored.
+
+## Measuring routing accuracy (Databricks)
+
+`analytics/eval-set.json` holds 40 prompts labeled with an expected tier and task. From `ts/`,
+`npx tsx examples/route-eval.ts` records the router's decision for each one without calling a model.
+`analytics/databricks_routing_analysis.py` is a Databricks notebook that loads those decisions and the
+ledger into Unity Catalog tables and reports accuracy, misses and cost per model.
+
+The run on 2026-12-22 matched the expected tier on 37 of 40 prompts. All three misses were routed one tier
+too low. The set is small and hand-labeled, so treat the figure as a regression check, not a benchmark.
 
 ## Library use
 

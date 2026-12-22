@@ -39,6 +39,7 @@ export const ENV = {
   openaiBaseURL: "OPENAI_BASE_URL",
   openrouter: "OPENROUTER_API_KEY",
   port: "DISPATCHER_PORT",
+  host: "DISPATCHER_HOST",
   apiKey: "DISPATCHER_API_KEY",
   baseline: "DISPATCHER_BASELINE",
   fallback: "DISPATCHER_FALLBACK",

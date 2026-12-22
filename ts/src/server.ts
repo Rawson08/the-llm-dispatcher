@@ -14,6 +14,7 @@ const MAX_BODY = 32 * 1024 * 1024;
  *   GET  /v1/models             "the-llm-dispatcher/auto" plus every model with credentials
  *   GET  /stats                 ledger aggregates
  *   GET  /health
+ *   GET  /livez, /readyz        probes; never require DISPATCHER_API_KEY
  */
 export function createDispatcherServer(dispatcher: Dispatcher) {
   return createServer(async (req, res) => {
@@ -21,6 +22,12 @@ export function createDispatcherServer(dispatcher: Dispatcher) {
     if (req.method === "OPTIONS") return end(res, 204);
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
+      // Probes come before auth: a kubelet has no key, and these reveal nothing but up/ready.
+      if (req.method === "GET" && url.pathname === "/livez") return json(res, 200, { ok: true });
+      if (req.method === "GET" && url.pathname === "/readyz") {
+        const ready = dispatcher.available().length > 0;
+        return json(res, ready ? 200 : 503, { ok: ready });
+      }
       if (!authorized(req)) return json(res, 401, { error: { message: "unauthorized", type: "auth" } });
 
       if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { ok: true, jev: dispatcher.judge.enabled });
@@ -72,11 +79,11 @@ export function createDispatcherServer(dispatcher: Dispatcher) {
 
 export function startServer(dispatcher: Dispatcher, port = Number(process.env[ENV.port] ?? 8787)) {
   const server = createDispatcherServer(dispatcher);
-  server.listen(port, () => {
+  server.listen(port, process.env[ENV.host] || "127.0.0.1", () => {
     const avail = dispatcher.available();
     console.log(`the-llm-dispatcher listening on http://localhost:${port}`);
     console.log(`  jev routing : ${dispatcher.judge.enabled ? "enabled" : "DISABLED (no TYPESAFE_API_KEY; conservative fallback)"}`);
-    console.log(`  providers   : ${(["anthropic", "openai", "openrouter"] as const).filter((p) => avail.some((m) => m.provider === p)).join(", ") || "none"}`);
+    console.log(`  providers   : ${[...new Set(avail.map((m) => m.provider))].join(", ") || "none"}`);
     console.log(`  models      : ${avail.length} available of ${dispatcher.catalog.length} in catalog`);
     console.log(`  auth        : ${has(ENV.apiKey) ? "DISPATCHER_API_KEY required" : "open (set DISPATCHER_API_KEY to protect)"}`);
   });
