@@ -6,7 +6,11 @@
 # MAGIC 3. Run the remaining cells.
 # MAGIC
 # MAGIC `routing_eval` holds router decisions on a labeled prompt set; its costs are **estimates**.
-# MAGIC `ledger` holds requests that were actually sent; its costs use the token counts recorded at the time.
+# MAGIC `ledger` mixes three kinds of rows, so never add up its costs without filtering:
+# MAGIC - **measured**: `upstreamMs > 0` and no error; token counts reported by the provider
+# MAGIC - **estimated**: `upstreamMs = 0`; logged by the CLI wrappers before the turn runs
+# MAGIC - **failed**: `error` is set; the small cost shown is an estimate
+# MAGIC
 # MAGIC Neither file contains prompt text.
 
 # COMMAND ----------
@@ -84,10 +88,11 @@ for table, file, schema in [
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Real requests, from the dispatcher's ledger.
-# MAGIC SELECT model, count(*) AS requests, count(error) AS errors,
+# MAGIC -- From the dispatcher's ledger. Only the "measured" rows are actual cost.
+# MAGIC SELECT CASE WHEN error IS NOT NULL THEN 'failed' WHEN upstreamMs > 0 THEN 'measured' ELSE 'estimated' END AS kind,
+# MAGIC        model, count(*) AS requests,
 # MAGIC        sum(inputTokens) AS input_tokens, sum(outputTokens) AS output_tokens,
 # MAGIC        round(sum(costUsd), 6) AS cost_usd, round(sum(jevCostUsd), 6) AS routing_cost_usd,
 # MAGIC        round(sum(baselineCostUsd), 6) AS baseline_usd, round(median(upstreamMs)) AS median_ms
 # MAGIC FROM workspace.default.ledger
-# MAGIC GROUP BY model ORDER BY cost_usd DESC
+# MAGIC GROUP BY ALL ORDER BY kind, cost_usd DESC
