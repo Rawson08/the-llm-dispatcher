@@ -153,6 +153,7 @@ public sealed class ChatRequest
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
 
+    [JsonIgnore] // computed; strict providers such as Azure reject unknown fields
     public int? RequestedMaxTokens => MaxCompletionTokens ?? MaxTokens;
 }
 

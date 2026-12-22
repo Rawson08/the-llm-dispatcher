@@ -1,0 +1,10 @@
+# Allowlist: nothing enters the build context unless named here, so .env and ledgers cannot leak in.
+*
+!models.json
+!ts
+ts/*
+!ts/package.json
+!ts/package-lock.json
+!ts/tsconfig.json
+!ts/tsconfig.build.json
+!ts/src

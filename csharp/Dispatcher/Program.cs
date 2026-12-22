@@ -44,7 +44,8 @@ void Serve(string[] a)
 {
     var portArg = Flag(a, "--port") ?? Env.Get(Env.Port) ?? "8787";
     var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
-    builder.WebHost.UseUrls($"http://localhost:{portArg}");
+    var host = Env.Has(Env.Host) ? Env.Get(Env.Host) : "localhost";
+    builder.WebHost.UseUrls($"http://{host}:{portArg}");
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
     builder.Services.Configure<JsonOptions>(o =>
     {
@@ -60,6 +61,13 @@ void Serve(string[] a)
         ctx.Response.Headers.AccessControlAllowHeaders = "authorization, content-type, x-api-key";
         ctx.Response.Headers.AccessControlAllowMethods = "GET, POST, OPTIONS";
         if (ctx.Request.Method == "OPTIONS") { ctx.Response.StatusCode = 204; return; }
+        // Probes come before auth: a kubelet has no key, and these reveal nothing but up/ready.
+        if (ctx.Request.Method == "GET" && Probes.Check(ctx.Request.Path, dispatcher) is { } ok)
+        {
+            ctx.Response.StatusCode = ok ? 200 : 503;
+            await ctx.Response.WriteAsJsonAsync(new { ok });
+            return;
+        }
         var required = Env.Get(Env.ApiKey);
         if (!string.IsNullOrEmpty(required))
         {
@@ -148,7 +156,7 @@ void Serve(string[] a)
         var avail = dispatcher.Available();
         Console.WriteLine($"the-llm-dispatcher listening on http://localhost:{portArg}");
         Console.WriteLine($"  jev routing : {(dispatcher.Judge.Enabled ? "enabled" : "DISABLED (no TYPESAFE_API_KEY; conservative fallback)")}");
-        Console.WriteLine($"  providers   : {string.Join(", ", new[] { "anthropic", "openai", "openrouter" }.Where(p => avail.Any(m => m.Provider == p))) switch { "" => "none", var s => s }}");
+        Console.WriteLine($"  providers   : {string.Join(", ", avail.Select(m => m.Provider).Distinct()) switch { "" => "none", var s => s }}");
         Console.WriteLine($"  models      : {avail.Count} available of {dispatcher.CatalogModels.Count} in catalog");
         Console.WriteLine($"  auth        : {(Env.Has(Env.ApiKey) ? "DISPATCHER_API_KEY required" : "open (set DISPATCHER_API_KEY to protect)")}");
     });

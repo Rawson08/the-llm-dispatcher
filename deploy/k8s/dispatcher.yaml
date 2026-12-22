@@ -1,0 +1,76 @@
+# Needs the Secret "dispatcher-env" (the .env file) and the ConfigMap "dispatcher-catalog" (models.json); see "Docker and Kubernetes" in the README.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatcher
+  labels: { app: dispatcher }
+spec:
+  replicas: 1 # /stats and the ledger are per pod
+  selector:
+    matchLabels: { app: dispatcher }
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: dispatcher }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # otherwise the Service named "dispatcher" injects DISPATCHER_PORT=tcp://...
+      terminationGracePeriodSeconds: 60 # lets streaming replies finish after SIGTERM
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: dispatcher
+          image: the-llm-dispatcher:0.1.0
+          imagePullPolicy: IfNotPresent # the image is loaded into the cluster, not pulled
+          env:
+            - { name: DISPATCHER_ENV_FILE, value: /etc/dispatcher/.env }
+            - { name: DISPATCHER_CATALOG, value: /etc/dispatcher-catalog/models.json }
+          ports:
+            - { name: http, containerPort: 8787 }
+          startupProbe:
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: env, mountPath: /etc/dispatcher, readOnly: true }
+            - { name: catalog, mountPath: /etc/dispatcher-catalog, readOnly: true }
+            - { name: ledger, mountPath: /data }
+      volumes:
+        - name: env
+          secret: { secretName: dispatcher-env, defaultMode: 0440 }
+        - name: catalog
+          configMap: { name: dispatcher-catalog }
+        - name: ledger
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dispatcher
+  labels: { app: dispatcher }
+spec:
+  selector: { app: dispatcher }
+  ports:
+    - { name: http, port: 80, targetPort: http }
