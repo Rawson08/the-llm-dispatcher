@@ -31,3 +31,13 @@ test("probes bypass auth; readyz requires a usable model but livez does not", as
     else process.env.DISPATCHER_API_KEY = before;
   }
 });
+
+test("dry run ignores missing keys but not disabled providers", () => {
+  const model = (provider: string): ModelSpec => ({ ...catalog[0], id: `${provider}/m`, provider });
+  const baseUrl = "http://127.0.0.1:1/v1";
+  const d = new Dispatcher({
+    ledgerPath: null, assumeAllProviders: true, catalog: [model("keyed"), model("off")],
+    providerConfigs: { keyed: { baseUrl, apiKeyEnv: "DISPATCHER_TEST_UNSET_KEY" }, off: { baseUrl, enabled: false } },
+  });
+  assert.deepEqual(d.available().map((m) => m.id), ["keyed/m"]);
+});

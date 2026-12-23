@@ -26,7 +26,7 @@ export interface DispatcherConfig {
   aliases?: string[];
   policy?: PolicyOptions;
   providers?: Partial<Record<ProviderName, Provider>>;
-  /** Dry-run mode: treat every catalog model as available even without provider keys. */
+  /** Dry-run mode: treat every catalog model as available even without provider keys, except disabled providers. */
   assumeAllProviders?: boolean;
 }
 
@@ -66,7 +66,8 @@ export class Dispatcher {
   }
 
   available(): ModelSpec[] {
-    return this.cfg.assumeAllProviders ? this.catalog : availableModels(this.catalog, this.providerConfigs);
+    if (this.cfg.assumeAllProviders) return this.catalog.filter((m) => this.providerConfigs[m.provider]?.enabled !== false);
+    return availableModels(this.catalog, this.providerConfigs);
   }
 
   shouldRoute(model: string): boolean {

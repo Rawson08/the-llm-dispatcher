@@ -23,7 +23,7 @@ public sealed class DispatcherConfig
     public string[] Aliases { get; set; } = ["auto", "dispatcher", "the-llm-dispatcher/auto"];
     public PolicyOptions Policy { get; set; } = new();
     public Dictionary<string, IProvider>? Providers { get; set; }
-    /// <summary>Dry-run mode: treat every catalog model as available even without provider keys.</summary>
+    /// <summary>Dry-run mode: treat every catalog model as available even without provider keys, except disabled providers.</summary>
     public bool AssumeAllProviders { get; set; }
 }
 
@@ -58,7 +58,9 @@ public sealed class Dispatcher
             if (!_providers.ContainsKey(name)) _providers[name] = _cfg.Providers?.GetValueOrDefault(name) ?? OpenAICompatibleProvider.Custom(name, pc);
     }
 
-    public List<ModelSpec> Available() => _cfg.AssumeAllProviders ? CatalogModels.ToList() : Catalog.Available(CatalogModels, ProviderConfigs);
+    public List<ModelSpec> Available() => _cfg.AssumeAllProviders
+        ? CatalogModels.Where(m => ProviderConfigs.GetValueOrDefault(m.Provider)?.Enabled != false).ToList()
+        : Catalog.Available(CatalogModels, ProviderConfigs);
 
     private IProvider ProviderFor(ModelSpec spec) =>
         _providers.TryGetValue(spec.Provider, out var p) ? p : throw new InvalidOperationException($"dispatcher: model {spec.Id} names provider \"{spec.Provider}\" which is not configured");

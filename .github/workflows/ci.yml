@@ -42,6 +42,20 @@ jobs:
       - run: dotnet test Dispatcher.slnx
         working-directory: csharp
 
+  mcp-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

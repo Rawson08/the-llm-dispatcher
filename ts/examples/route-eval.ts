@@ -7,7 +7,6 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { loadCatalogFile } from "../src/catalog.js";
 import { loadEnv } from "../src/env.js";
 import { Dispatcher } from "../src/router.js";
 import { summarize } from "../src/types.js";
@@ -18,9 +17,7 @@ loadEnv();
 const path = (name: string) => fileURLToPath(new URL(`../../analytics/${name}`, import.meta.url));
 const at = process.argv.indexOf("--limit");
 const cases = (JSON.parse(readFileSync(path("eval-set.json"), "utf8")) as EvalCase[]).slice(0, at > 0 ? Number(process.argv[at + 1]) : undefined);
-const { providers, models } = loadCatalogFile();
-const catalog = models.filter((m) => providers[m.provider].enabled !== false);
-const dispatcher = new Dispatcher({ catalog, providerConfigs: providers, ledgerPath: null, assumeAllProviders: true });
+const dispatcher = new Dispatcher({ ledgerPath: null, assumeAllProviders: true });
 
 const rows: object[] = new Array(cases.length);
 let next = 0;
