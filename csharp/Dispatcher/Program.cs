@@ -53,7 +53,7 @@ void Serve(string[] a)
         o.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
     });
     var app = builder.Build();
-    var dispatcher = new Dispatcher();
+    var dispatcher = new Dispatcher(new DispatcherConfig { AssumeAllProviders = a.Contains("--dry-run") });
 
     app.Use(async (ctx, next) =>
     {
@@ -211,6 +211,7 @@ void Usage(string? msg)
 
           API proxy (needs provider API keys):
             llm-dispatcher serve [--port 8787]        start the OpenAI-compatible proxy
+                                 [--dry-run]          decide over the whole catalog without provider keys (/v1/route)
             llm-dispatcher route "<prompt>" [--json]  dry run: show the decision for a prompt
             llm-dispatcher models                     list the catalog and which providers are usable
             llm-dispatcher stats                      cost ledger totals

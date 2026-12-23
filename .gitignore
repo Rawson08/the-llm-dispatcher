@@ -25,6 +25,11 @@ Thumbs.db
 # windows reserved device names accidentally created by /dev/null redirects
 nul
 
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+
 # terraform: state holds API keys in plain text, tfvars hold the subscription id
 .terraform/
 *.tfstate

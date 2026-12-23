@@ -12,7 +12,7 @@ async function main() {
   switch (cmd) {
     case "serve": {
       const port = flag(rest, "--port");
-      const server = startServer(new Dispatcher(), port ? Number(port) : undefined);
+      const server = startServer(new Dispatcher({ assumeAllProviders: rest.includes("--dry-run") }), port ? Number(port) : undefined);
       // Containers run this as PID 1, where SIGTERM is ignored unless handled. Let in-flight replies finish.
       for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => server.close(() => process.exit(0)));
       return;
@@ -86,6 +86,7 @@ function usage(msg?: string) {
 
   API proxy (needs provider API keys):
     llm-dispatcher serve [--port 8787]        start the OpenAI-compatible proxy
+                         [--dry-run]          decide over the whole catalog without provider keys (/v1/route)
     llm-dispatcher route "<prompt>" [--json]  dry run: show the decision for a prompt
     llm-dispatcher models                     list the catalog and which providers are usable
     llm-dispatcher stats                      cost ledger totals

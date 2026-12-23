@@ -293,6 +293,23 @@ The Secret holds the whole `.env` file, mounted read-only. The Deployment uses `
 and liveness probes and `/readyz` for readiness. It runs one replica because `/stats` and the ledger are
 per pod, and the ledger lives in an `emptyDir` that is lost when the pod is deleted.
 
+## MCP server for AI agents (Python)
+
+`mcp-server/` lets an MCP client such as Claude Code ask the dispatcher which model should handle a task.
+It has two read-only tools, `recommend_model` and `list_models`. Neither calls a model; prompts go only to
+your dispatcher, which sends them to Jev for the decision.
+
+```bash
+cd ts && npm run serve -- --dry-run        # decisions over the whole catalog; needs only TYPESAFE_API_KEY
+
+# in another terminal, from the repo root (Python 3.11+)
+python -m venv mcp-server/.venv
+mcp-server/.venv/Scripts/python -m pip install -r mcp-server/requirements.txt     # macOS/Linux: .venv/bin/python
+claude mcp add llm-dispatcher -- "$PWD/mcp-server/.venv/Scripts/python" "$PWD/mcp-server/server.py"
+```
+
+Set `DISPATCHER_URL` if the dispatcher is not on `http://127.0.0.1:8787`, and `DISPATCHER_API_KEY` if it requires one.
+
 ## Azure infrastructure (Terraform)
 
 `infra/azure` creates a resource group, a Foundry resource, a rate-limited pay-per-token model
